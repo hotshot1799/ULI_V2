@@ -27,6 +27,15 @@ Preliminary, from a Windows laptop with curl, 2026-11-28 (not the phone): 5 ping
 1.82, 1.64, 1.55, 1.98, 1.54 s. A POST with a wrong secret was rejected in 2.24 s.
 The script was already warm from deployment, so none of these is a cold start.
 
+From the phone, 2026-11-28 (warm):
+- Ping: 0.98 to 2.18 s, typically about 1.3 s.
+- Stamp, tap to confirm: 2.07 s and 3.20 s. Server time 0.75 s and 1.21 s;
+  Wallet PATCH (`patchMs`) 346 and 405 ms; cached token 50 and 80 ms.
+- Camera: worked on the phone over GitHub Pages. Scans took 3.6 to 6.2 s from camera start,
+  including aiming. One scan returned an empty string after 33.6 s (now ignored).
+- Notifications: none appeared after the stamps (plain PATCH, no `notifyPreference`).
+  Phone state during these stamps (open or locked) was not recorded.
+
 ## Camera on GitHub Pages
 
 | Device / browser | Camera opens? | Scans pass QR? | Time to decode |
