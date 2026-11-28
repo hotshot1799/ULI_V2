@@ -23,6 +23,10 @@ Median: ____  Worst: ____
 | Cold (after 15+ min idle) | | | | |
 | Warm, median of 4 | | | | |
 
+Preliminary, from a Windows laptop with curl, 2026-11-28 (not the phone): 5 pings took
+1.82, 1.64, 1.55, 1.98, 1.54 s. A POST with a wrong secret was rejected in 2.24 s.
+The script was already warm from deployment, so none of these is a cold start.
+
 ## Camera on GitHub Pages
 
 | Device / browser | Camera opens? | Scans pass QR? | Time to decode |
