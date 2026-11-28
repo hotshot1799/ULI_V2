@@ -43,9 +43,13 @@ From the phone, 2026-11-28 (warm):
 | Android Chrome | | | |
 | iPhone Safari | | | |
 
-## Verdict
+## Verdict (2026-11-28)
 
-- Updates under 10 s? ____
-- Updates silent by default? ____
-- Apps Script fast enough (stamp round trip comfortably under 5 s)? ____
-- Proceed to Phase 1 / reconsider design: ____
+- Updates under 10 s? **Yes**, per the human's observation on the phone ("under 10 sec for sure").
+  Per-run times were not recorded.
+- Updates silent by default? **Yes**, no notification appeared for a plain PATCH.
+- Apps Script fast enough? **Yes when warm**: stamp round trip 2.1 to 3.2 s from the phone.
+- Cold start: **not measured.** The human chose to skip it for now. Risk: the first stamp of the day
+  may be slower. Measure during the Phase 2 till test.
+- Camera on GitHub Pages: **works** on the test phone. iPhone Safari not yet tested.
+- **Proceed.** The human approved moving on.
