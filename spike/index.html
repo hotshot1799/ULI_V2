@@ -22,6 +22,11 @@
   <input id="url" placeholder="https://script.google.com/macros/s/.../exec">
 </label>
 
+<label>Spike secret (stored on this device only)
+  <input id="secret" type="password" autocomplete="off">
+</label>
+<div id="secretInfo"></div>
+
 <div class="row">
   <button id="ping">Ping ×5</button>
   <button id="link">Get save link</button>
@@ -44,9 +49,22 @@ const $ = (id) => document.getElementById(id);
 const log = (msg) => { $('log').textContent = `${new Date().toISOString().slice(11, 23)}  ${msg}\n` + $('log').textContent; };
 
 // Secret lives in the fragment (never sent to any server), then in localStorage.
-const m = location.hash.match(/s=([^&]+)/);
-if (m) { localStorage.setItem('spikeSecret', decodeURIComponent(m[1])); history.replaceState(null, '', location.pathname); }
+const saveSecret = (s) => { localStorage.setItem('spikeSecret', s.trim()); showSecretInfo(); };
 const secret = () => localStorage.getItem('spikeSecret') || '';
+// Shows length and last two characters only, so a mismatch can be spotted without revealing the secret.
+function showSecretInfo() {
+  const s = secret();
+  $('secretInfo').textContent = s ? `Saved secret: ${s.length} characters, ends in "${s.slice(-2)}"` : 'No secret saved';
+}
+if (location.hash.startsWith('#s=')) {
+  const raw = location.hash.slice(3);
+  let s = raw;
+  try { s = decodeURIComponent(raw); } catch { /* keep raw */ }
+  saveSecret(s);
+  history.replaceState(null, '', location.pathname);
+}
+$('secret').addEventListener('change', () => { saveSecret($('secret').value); $('secret').value = ''; });
+showSecretInfo();
 
 $('url').value = localStorage.getItem('spikeUrl') || '';
 $('url').addEventListener('change', () => localStorage.setItem('spikeUrl', $('url').value.trim()));
