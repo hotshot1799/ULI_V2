@@ -98,8 +98,9 @@ function addCafe() {
   var id = (p.getProperty('NEW_CAFE_ID') || '').trim();
   var name = (p.getProperty('NEW_CAFE_NAME') || '').trim();
   var target = Number(p.getProperty('NEW_CAFE_TARGET') || DEFAULT_TARGET);
-  if (!CAFE_ID_RE.test(id)) throw new Error('NEW_CAFE_ID must be 2-32 lowercase letters, digits or dashes');
-  if (!name) throw new Error('Set NEW_CAFE_NAME');
+  if (!id) throw new Error('NEW_CAFE_ID is not set. addCafe removes the NEW_CAFE_* properties after each run, so add them again.');
+  if (!CAFE_ID_RE.test(id)) throw new Error('NEW_CAFE_ID "' + id + '" is not allowed: use 2-32 lowercase letters, digits or dashes, e.g. friend-cafe');
+  if (!name) throw new Error('NEW_CAFE_NAME is not set.');
   if (!(target >= 1 && target <= 20)) throw new Error('NEW_CAFE_TARGET must be 1-20');
 
   openCardsSheet_();
