@@ -97,7 +97,10 @@ $('scan').onclick = async () => {
     await scanner.start();
     $('scan').textContent = 'Stop scanner';
     log('camera started');
-  } catch (e) { log(`camera FAILED: ${e}`); }
+  } catch (e) {
+    log(`camera FAILED: ${e}`);
+    scanner.destroy(); scanner = null; $('video').hidden = true;
+  }
 };
 
 $('confirm').onclick = async () => {
