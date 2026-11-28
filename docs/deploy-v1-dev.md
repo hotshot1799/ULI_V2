@@ -1,0 +1,43 @@
+# Deploying the Phase 1 and 2 build (developer notes)
+
+This reuses the Apps Script project from the spike. Its `ISSUER_ID` and `SA_KEY_JSON`
+properties carry over, and the `/exec` URL stays the same if you update the existing deployment.
+The full guide for non-developers comes in Phase 4.
+
+## 1. Push the code
+
+**Option A: clasp (recommended)**
+1. Turn on the Apps Script API once: <https://script.google.com/home/usersettings>.
+2. In this folder run `! npx clasp login` (opens a browser).
+3. In the Apps Script editor, go to **Project Settings** and copy the **Script ID**.
+4. Create `.clasp.json` (git ignores it):
+   ```json
+   { "scriptId": "<SCRIPT ID>", "rootDir": "apps-script" }
+   ```
+5. `npm run push`. This replaces the spike's `Code.gs` with `core`, `store`, `wallet` and `Code`.
+
+**Option B: by hand.** In the editor, delete `Code.gs`. Create the script files `core`, `store`, `wallet` and
+`Code`, and paste in the matching `apps-script/*.js` file. Replace `appsscript.json`.
+
+## 2. Script Properties
+Keep `ISSUER_ID` and `SA_KEY_JSON`. Delete `SPIKE_SECRET` and `SPIKE_COUNT`. Add:
+- `LOGO_URL` = `https://vishweshhampali.github.io/ULI/web/assets/logo.png`
+- `PAGES_BASE` = `https://vishweshhampali.github.io/ULI/web`
+
+## 3. Add a café
+1. Add the Script Properties `NEW_CAFE_ID` (for example `test-cafe`), `NEW_CAFE_NAME`, and optionally `NEW_CAFE_TARGET`.
+2. In the editor, select `addCafe` and run it. Approve the new Sheets permission.
+   On the first run it creates the spreadsheet "Stamp cards (do not edit by hand)".
+3. The log prints the counter QR page link and the **staff link**. The staff link contains the
+   café secret: open it once on each staff phone, then don't share it anywhere else.
+
+## 4. Deploy a new version
+**Deploy → Manage deployments**, then click the pencil on the existing web app, set **Version: New version**, and click **Deploy**.
+The `/exec` URL stays the same, and it's already in `web/api.js`.
+
+## 5. Try it
+1. Open the counter page link on a laptop and scan the QR code with your phone.
+2. Tap **Add to Google Wallet** and save the pass.
+3. On a staff phone, open the staff link, scan the pass and confirm. Time it.
+4. Stamp up to the target, redeem, and check the pass shows a new code and 0/target.
+5. Try to stamp a screenshot of the old pass. It should say "already redeemed".
