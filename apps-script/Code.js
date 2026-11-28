@@ -7,7 +7,7 @@
  *   PAGES_BASE               e.g. https://you.github.io/ULI/web  (used to print links)
  *   SHEET_ID                 set automatically on first run
  *   CAFES                    set by addCafe(); JSON {id: {id, name, target, secretHash}}
- *   NEW_CAFE_ID / NEW_CAFE_NAME / NEW_CAFE_TARGET   inputs for addCafe(), removed after use
+ *   CAFE_ID / CAFE_NAME / CAFE_TARGET   inputs for addCafe() and newStaffLink(); kept
  */
 
 var JOINS_PER_MINUTE_PER_CAFE = 60;
@@ -88,34 +88,71 @@ function doPost(e) {
 
 // ---------- Admin: run from the Apps Script editor ----------
 
+function cafeInput_() {
+  var p = props_();
+  var id = (p.getProperty('CAFE_ID') || '').trim();
+  var name = (p.getProperty('CAFE_NAME') || '').trim();
+  var target = Number(p.getProperty('CAFE_TARGET') || DEFAULT_TARGET);
+  if (!id) throw new Error('Add the Script Property CAFE_ID (e.g. friend-cafe), then run again.');
+  if (!CAFE_ID_RE.test(id)) throw new Error('CAFE_ID "' + id + '" is not allowed: use 2-32 lowercase letters, digits or dashes, e.g. friend-cafe');
+  if (!name) throw new Error('Add the Script Property CAFE_NAME (e.g. Friend Cafe), then run again.');
+  if (!(target >= 1 && target <= 20)) throw new Error('CAFE_TARGET must be a number from 1 to 20');
+  return { id: id, name: name, target: target };
+}
+
+function pagesBase_() {
+  return (props_().getProperty('PAGES_BASE') || '<PAGES_BASE>').replace(/\/$/, '');
+}
+
+function saveCafe_(cafe) {
+  var all = cafes_();
+  all[cafe.id] = cafe;
+  props_().setProperty('CAFES', JSON.stringify(all));
+}
+
+function logStaffLink_(cafe, secret) {
+  Logger.log('Staff stamping link (keep private, open once on each staff phone):\n' +
+    pagesBase_() + '/stamp.html#c=' + cafe.id + '&k=' + secret);
+}
+
 /**
- * Set NEW_CAFE_ID (lowercase letters, digits, dashes), NEW_CAFE_NAME and optionally
- * NEW_CAFE_TARGET in Script Properties, then run this. Prints the staff link (contains
- * the café secret) and the counter QR link. Running it again for the same ID rotates the secret.
+ * Creates or updates the café named by the Script Properties CAFE_ID, CAFE_NAME and
+ * (optional) CAFE_TARGET. Safe to run again: an existing café keeps its staff secret,
+ * so staff phones keep working. A staff link is printed only when the café is new.
  */
 function addCafe() {
-  var p = props_();
-  var id = (p.getProperty('NEW_CAFE_ID') || '').trim();
-  var name = (p.getProperty('NEW_CAFE_NAME') || '').trim();
-  var target = Number(p.getProperty('NEW_CAFE_TARGET') || DEFAULT_TARGET);
-  if (!id) throw new Error('NEW_CAFE_ID is not set. addCafe removes the NEW_CAFE_* properties after each run, so add them again.');
-  if (!CAFE_ID_RE.test(id)) throw new Error('NEW_CAFE_ID "' + id + '" is not allowed: use 2-32 lowercase letters, digits or dashes, e.g. friend-cafe');
-  if (!name) throw new Error('NEW_CAFE_NAME is not set.');
-  if (!(target >= 1 && target <= 20)) throw new Error('NEW_CAFE_TARGET must be 1-20');
-
+  var input = cafeInput_();
   openCardsSheet_();
-  var secret = base32Encode(randomBytes_(20));
-  var cafe = { id: id, name: name, target: target, secretHash: sha256Hex_(secret) };
+  var existing = cafes_()[input.id];
+  var secret = null;
+  var cafe = { id: input.id, name: input.name, target: input.target };
+  if (existing) {
+    cafe.secretHash = existing.secretHash;
+  } else {
+    secret = base32Encode(randomBytes_(20));
+    cafe.secretHash = sha256Hex_(secret);
+  }
   wallet_().setupCafe(cafe);
+  saveCafe_(cafe);
 
-  var all = cafes_();
-  all[id] = cafe;
-  p.setProperty('CAFES', JSON.stringify(all));
-  ['NEW_CAFE_ID', 'NEW_CAFE_NAME', 'NEW_CAFE_TARGET'].forEach(function (k) { p.deleteProperty(k); });
+  Logger.log('Cafe "' + cafe.name + '" ' + (existing ? 'updated' : 'created') + ', target ' + cafe.target + '.');
+  Logger.log('Customer join link:  ' + pagesBase_() + '/join.html?c=' + cafe.id);
+  Logger.log('Counter QR page (print it):  ' + pagesBase_() + '/counter.html?c=' + cafe.id);
+  if (secret) logStaffLink_(cafe, secret);
+  else Logger.log('Staff link unchanged; existing staff phones keep working. Run newStaffLink for a new one.');
+}
 
-  var base = (p.getProperty('PAGES_BASE') || '<PAGES_BASE>').replace(/\/$/, '');
-  Logger.log('Cafe "' + name + '" ready, target ' + target + '.');
-  Logger.log('Counter QR page (print it):  ' + base + '/counter.html?c=' + id);
-  Logger.log('Staff stamping link (keep private, open once on each staff phone):\n' +
-    base + '/stamp.html#c=' + id + '&k=' + secret);
+/**
+ * Makes a new staff link for CAFE_ID. The old link stops working on every phone,
+ * so open the new one on each staff phone. Cards are not affected.
+ */
+function newStaffLink() {
+  var id = cafeInput_().id;
+  var cafe = cafes_()[id];
+  if (!cafe) throw new Error('No cafe "' + id + '" yet. Run addCafe first.');
+  var secret = base32Encode(randomBytes_(20));
+  cafe.secretHash = sha256Hex_(secret);
+  saveCafe_(cafe);
+  Logger.log('New staff link for "' + cafe.name + '". The old link no longer works.');
+  logStaffLink_(cafe, secret);
 }

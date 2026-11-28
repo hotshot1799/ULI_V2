@@ -25,7 +25,7 @@ Keep `ISSUER_ID` and `SA_KEY_JSON`. Delete `SPIKE_SECRET` and `SPIKE_COUNT`. Add
 - `PAGES_BASE` = `https://vishweshhampali.github.io/ULI/web`
 
 ## 3. Add a café
-1. Add the Script Properties `NEW_CAFE_ID` (for example `test-cafe`), `NEW_CAFE_NAME`, and optionally `NEW_CAFE_TARGET`.
+1. Add the Script Properties `CAFE_ID` (for example `test-cafe`), `CAFE_NAME`, and optionally `CAFE_TARGET`. They are kept, and running `addCafe` again is safe.
 2. In the editor, select `addCafe` and run it. Approve the new Sheets permission.
    On the first run it creates the spreadsheet "Stamp cards (do not edit by hand)".
 3. The log prints the counter QR page link and the **staff link**. The staff link contains the

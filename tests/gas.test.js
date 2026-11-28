@@ -92,11 +92,15 @@ beforeEach(() => {
 const post = (body) => ctx.doPost({ postData: { contents: JSON.stringify(body) } }).body;
 const walletCalls = () => fetches.filter((f) => f.url.includes('walletobjects'));
 
+const staffSecret = () => {
+  const link = logs.filter((l) => l.includes('stamp.html#')).at(-1);
+  return link ? new URLSearchParams(link.split('#')[1]).get('k') : null;
+};
+
 function addCafe(id = 'corner-cafe', target = '3') {
-  Object.assign(props, { NEW_CAFE_ID: id, NEW_CAFE_NAME: 'Corner Cafe', NEW_CAFE_TARGET: target });
+  Object.assign(props, { CAFE_ID: id, CAFE_NAME: 'Corner Cafe', CAFE_TARGET: target });
   ctx.addCafe();
-  const link = logs.find((l) => l.includes('stamp.html#'));
-  return new URLSearchParams(link.split('#')[1]).get('k');
+  return staffSecret();
 }
 
 it('addCafe stores only a hash of the secret, creates the class and prints links', () => {
@@ -105,15 +109,46 @@ it('addCafe stores only a hash of the secret, creates the class and prints links
   expect(cafes['corner-cafe']).toMatchObject({ id: 'corner-cafe', name: 'Corner Cafe', target: 3 });
   expect(props.CAFES).not.toContain(secret);
   expect(secret).toMatch(/^[0-9A-Z]{32}$/);
-  expect(props.NEW_CAFE_ID).toBeUndefined();
+  expect(props.CAFE_ID).toBe('corner-cafe'); // inputs are kept
   const cls = walletCalls()[0];
   expect(cls).toMatchObject({ method: 'post', body: { id: '3388000000000000000.cafe_corner_cafe', reviewStatus: 'UNDER_REVIEW' } });
   expect(logs.some((l) => l.includes('counter.html?c=corner-cafe'))).toBe(true);
+  expect(logs.some((l) => l.includes('join.html?c=corner-cafe'))).toBe(true);
 });
 
-it('addCafe rejects a bad café id', () => {
-  Object.assign(props, { NEW_CAFE_ID: 'Bad Id!', NEW_CAFE_NAME: 'x' });
-  expect(() => ctx.addCafe()).toThrow(/NEW_CAFE_ID/);
+it('running addCafe again keeps the staff secret and other cafés', () => {
+  const secret = addCafe('corner-cafe', '3');
+  addCafe('other-cafe', '9');
+  logs.length = 0;
+  props.CAFE_ID = 'corner-cafe';
+  props.CAFE_NAME = 'Corner Cafe Renamed';
+  props.CAFE_TARGET = '5';
+  ctx.addCafe();
+  expect(staffSecret()).toBeNull(); // no new link printed
+  const cafes = JSON.parse(props.CAFES);
+  expect(Object.keys(cafes).sort()).toEqual(['corner-cafe', 'other-cafe']);
+  expect(cafes['corner-cafe']).toMatchObject({ name: 'Corner Cafe Renamed', target: 5 });
+  post({ action: 'join', cafe: 'corner-cafe' });
+  const r = post({ action: 'stamp', cafe: 'corner-cafe', token: secret, card: sheet.rows[1][0] });
+  expect(r).toMatchObject({ ok: true, card: { count: 1, target: 5 } });
+});
+
+it('newStaffLink replaces the secret; the old one stops working', () => {
+  const oldSecret = addCafe();
+  post({ action: 'join', cafe: 'corner-cafe' });
+  const cardId = sheet.rows[1][0];
+  ctx.newStaffLink();
+  const newSecret = staffSecret();
+  expect(newSecret).not.toBe(oldSecret);
+  expect(post({ action: 'stamp', cafe: 'corner-cafe', token: oldSecret, card: cardId })).toEqual({ ok: false, error: 'unauthorised' });
+  expect(post({ action: 'stamp', cafe: 'corner-cafe', token: newSecret, card: cardId })).toMatchObject({ ok: true });
+});
+
+it('addCafe explains a missing or bad café id', () => {
+  props.CAFE_NAME = 'x';
+  expect(() => ctx.addCafe()).toThrow(/Add the Script Property CAFE_ID/);
+  props.CAFE_ID = 'Bad Id!';
+  expect(() => ctx.addCafe()).toThrow(/CAFE_ID "Bad Id!" is not allowed/);
 });
 
 it('join, stamp, redeem through doPost with the real Sheet store and Wallet provider', () => {
