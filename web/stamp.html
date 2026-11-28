@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Stamp</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<h1 id="title">Stamp a card</h1>
+
+<section id="setup" class="hidden">
+  <div class="msg bad">This phone isn't set up. Open the staff link from the café owner once.</div>
+</section>
+
+<section id="scan" class="hidden">
+  <video id="video" playsinline muted></video>
+  <div id="camMsg" class="muted"></div>
+  <form id="manual">
+    <label class="muted" for="code">Or type the code under the QR</label>
+    <input id="code" inputmode="text" autocomplete="off" autocapitalize="characters" placeholder="ABCD-EFGH" maxlength="40">
+    <button type="submit" class="secondary">Use code</button>
+  </form>
+</section>
+
+<section id="confirm" class="hidden">
+  <p class="muted">Card</p>
+  <div id="confirmCode" class="code"></div>
+  <button id="doStamp" class="big">Confirm stamp</button>
+  <button id="cancel" class="secondary">Cancel</button>
+</section>
+
+<section id="result" class="hidden">
+  <div id="resultMsg" class="msg"></div>
+  <div id="resultCount" class="count"></div>
+  <button id="doRedeem" class="big hidden">Give reward and reset card</button>
+  <button id="next" class="secondary">Next customer</button>
+</section>
+
+<script type="module">
+import QrScanner from './vendor/qr-scanner.min.js';
+import { call } from './api.js';
+
+const $ = (id) => document.getElementById(id);
+const sections = ['setup', 'scan', 'confirm', 'result'];
+const showOnly = (id) => sections.forEach((s) => $(s).classList.toggle('hidden', s !== id));
+
+// Café ID and secret arrive once in the URL fragment (never sent to any server),
+// are kept on this phone only, and are wiped from the address bar.
+const frag = new URLSearchParams(location.hash.slice(1));
+if (frag.get('c') && frag.get('k')) {
+  localStorage.setItem('staff', JSON.stringify({ cafe: frag.get('c'), token: frag.get('k') }));
+  history.replaceState(null, '', location.pathname);
+}
+const staff = JSON.parse(localStorage.getItem('staff') || 'null');
+
+const ERRORS = {
+  unauthorised: 'This phone is not set up for this café. Open the staff link again.',
+  not_found: 'Card not found. Check the code and try again.',
+  wrong_cafe: 'This card belongs to a different café.',
+  redeemed: 'This card was already redeemed. Ask the customer to open their pass again: it now shows a new code.',
+  too_soon: 'Already stamped in the last minute.',
+  ambiguous: 'That code matches more than one card. Please scan the QR instead.',
+  bad_code: "That doesn't look like a card code.",
+  not_full: 'The card is not full yet.',
+  network: 'No connection. Nothing was saved. Try again.',
+};
+
+let scanner = null;
+let current = null; // the scanned card ID or typed code
+
+const fmt = (raw) => {
+  const s = raw.toUpperCase().replace(/[\s-]/g, '').slice(0, 8);
+  return s.length > 4 ? `${s.slice(0, 4)}-${s.slice(4)}` : s;
+};
+
+async function startScanning() {
+  current = null;
+  $('code').value = '';
+  showOnly('scan');
+  if (!scanner) {
+    scanner = new QrScanner($('video'), (res) => {
+      const data = (res.data || '').trim();
+      if (!data) return; // ignore empty decodes, keep scanning
+      scanner.stop();
+      askConfirm(data);
+    }, { returnDetailedScanResult: true, highlightScanRegion: true, maxScansPerSecond: 10 });
+  }
+  try {
+    await scanner.start();
+    $('camMsg').textContent = 'Point the camera at the QR code on the customer’s pass.';
+  } catch {
+    $('camMsg').textContent = 'Camera unavailable. Allow camera access, or type the code below.';
+  }
+}
+
+function askConfirm(card) {
+  current = card;
+  $('confirmCode').textContent = fmt(card);
+  $('doStamp').disabled = false;
+  showOnly('confirm');
+}
+
+function showResult(res, okText) {
+  const box = $('resultMsg');
+  $('doRedeem').classList.add('hidden');
+  $('resultCount').textContent = res.card ? `${res.card.count}/${res.card.target}` : '';
+  if (res.ok) {
+    box.className = 'msg ok';
+    box.textContent = okText + (res.walletSynced === false ? ' (The pass will catch up later.)' : '');
+  } else {
+    box.className = 'msg bad';
+    box.textContent = res.error === 'full' ? 'Card is full. Give the reward?' : (ERRORS[res.error] || 'Something went wrong. Try again.');
+  }
+  if (res.card && res.card.full) $('doRedeem').classList.remove('hidden');
+  showOnly('result');
+}
+
+$('manual').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const code = $('code').value.trim();
+  if (!code) return;
+  scanner?.stop();
+  askConfirm(code);
+});
+
+$('doStamp').addEventListener('click', async () => {
+  $('doStamp').disabled = true;
+  const res = await call({ action: 'stamp', cafe: staff.cafe, token: staff.token, card: current });
+  showResult(res, res.card?.full ? 'Stamped. Card is now full!' : 'Stamped.');
+});
+
+$('doRedeem').addEventListener('click', async () => {
+  $('doRedeem').disabled = true;
+  const res = await call({ action: 'redeem', cafe: staff.cafe, token: staff.token, card: current });
+  $('doRedeem').disabled = false;
+  showResult(res, 'Reward given. The card is reset to 0.');
+});
+
+$('cancel').addEventListener('click', startScanning);
+$('next').addEventListener('click', startScanning);
+
+if (!staff) showOnly('setup');
+else startScanning();
+</script>
+</body>
+</html>

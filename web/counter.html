@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Counter QR code</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  #qr svg { width: 100%; height: auto; display: block; }
+  .poster { text-align: center; }
+  @media print { .no-print { display: none; } body { max-width: none; background: #fff; } }
+</style>
+</head>
+<body>
+<div class="poster">
+  <h1>Collect stamps in Google Wallet</h1>
+  <div id="qr"></div>
+  <p>Scan with your phone camera. No app, no sign-up.</p>
+</div>
+<p class="no-print muted">Link: <span id="url"></span></p>
+<button class="no-print" onclick="print()">Print</button>
+
+<script type="module">
+import qrcode from './vendor/qrcode.mjs';
+
+const cafe = new URLSearchParams(location.search).get('c') || '';
+const joinUrl = new URL(`join.html?c=${encodeURIComponent(cafe)}`, location.href).href;
+document.getElementById('url').textContent = joinUrl;
+
+const qr = qrcode(0, 'M');
+qr.addData(joinUrl);
+qr.make();
+document.getElementById('qr').innerHTML = qr.createSvgTag({ cellSize: 8, margin: 4, scalable: true });
+</script>
+</body>
+</html>

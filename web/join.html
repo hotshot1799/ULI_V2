@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Get your stamp card</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<h1>Get your stamp card</h1>
+<p>Collect stamps in Google Wallet. No app, no sign-up, no name or email.</p>
+<button id="add" class="big">Add to Google Wallet</button>
+<div id="msg" class="msg hidden"></div>
+<p class="muted">We keep only a random card number, your stamp count and the time of your last stamp.
+Cards with no stamp for 12 months are deleted.</p>
+
+<script type="module">
+import { call } from './api.js';
+
+const cafe = new URLSearchParams(location.search).get('c') || '';
+const btn = document.getElementById('add');
+const msg = document.getElementById('msg');
+const show = (text) => { msg.textContent = text; msg.className = 'msg bad'; };
+
+const errors = {
+  unknown_cafe: 'This QR code is not set up. Please ask staff.',
+  busy: 'Lots of people joining right now. Please try again in a minute.',
+  network: 'No connection. Check your internet and try again.',
+};
+
+if (!cafe) { btn.disabled = true; show(errors.unknown_cafe); }
+
+btn.addEventListener('click', async () => {
+  btn.disabled = true;
+  btn.textContent = 'Creating your card…';
+  const res = await call({ action: 'join', cafe });
+  if (res.ok && res.link) { location.href = res.link; return; }
+  show(errors[res.error] || 'Something went wrong. Please try again.');
+  btn.disabled = false;
+  btn.textContent = 'Add to Google Wallet';
+});
+</script>
+</body>
+</html>
