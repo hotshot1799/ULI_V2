@@ -15,4 +15,7 @@ Choices made where the brief was silent. Each keeps every "Do not" rule.
   preflight `OPTIONS` request.
 - **qr-scanner loaded from jsDelivr in the spike only.** The real stamping page will serve a vendored copy
   from GitHub Pages so no third-party host is contacted at runtime.
+- **Ignore empty QR results.** On the phone, qr-scanner once returned `""` after 33 s of scanning.
+  The real stamping page must ignore empty or malformed scans and keep scanning, and the server
+  must reject any card ID it doesn't know.
 - **Spike logo uses Google's Wallet codelab sample image** unless `LOGO_URL` is set. Spike only.

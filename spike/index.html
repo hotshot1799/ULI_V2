@@ -107,6 +107,7 @@ $('scan').onclick = async () => {
   $('video').hidden = false;
   const tOpen = performance.now();
   scanner = new QrScanner($('video'), (res) => {
+    if (!res.data || !res.data.trim()) { log('ignored empty scan, still scanning'); return; }
     log(`scanned "${res.data}" ${Math.round(performance.now() - tOpen)} ms after camera start`);
     scanner.stop();
     $('confirm').hidden = false;
