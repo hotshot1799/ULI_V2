@@ -11,8 +11,14 @@ Allow about 30 to 60 minutes. Keep everything in **test (demo) mode**.
    **Do not put this file in the project folder or in git.** Keep it in a safe place and delete it after step 4.
 
 ## 2. Wallet issuer account
-1. Go to <https://pay.google.com/business/console>, create an issuer account. It starts in demo mode.
-2. Copy the **Issuer ID** (a long number).
+1. Go to <https://pay.google.com/business/console>. There is no "Create issuer account" button:
+   the issuer account is created when you start your first pass.
+   - If asked, fill in the business profile (name and country are enough for testing).
+   - Find the **Google Wallet API** card (or **Google Wallet API** in the left menu) and click
+     **Create a pass**, then **Build your first pass**, and accept the Google Wallet API Terms of Service.
+   - You land on the Google Wallet API dashboard. The account is in demo mode; that is what we want.
+   - You don't need to finish designing a pass in the console. Our script creates its own.
+2. Copy the **Issuer ID** (a long number shown on the Google Wallet API dashboard).
 3. **Users**: invite the service account's email (`wallet-issuer@…iam.gserviceaccount.com`) as **Developer**.
 4. In demo mode only test users can save passes: add the Google account on your test phone under test users if the console asks for it.
 
