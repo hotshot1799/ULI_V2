@@ -39,6 +39,7 @@ test.describe('stamp page', () => {
     await page.goto('/stamp.html#c=cafe-a&k=SECRET123');
     // No camera in the test browser: the page must say so and still work.
     await expect(page.getByText('Camera unavailable')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Switch camera' })).toBeHidden();
 
     await page.getByPlaceholder('ABCD-EFGH').fill('7k3q-w9xb');
     await page.getByRole('button', { name: 'Use code' }).click();

@@ -16,6 +16,7 @@
 
 <section id="scan" class="hidden">
   <video id="video" playsinline muted></video>
+  <button id="switchCam" class="secondary hidden" type="button">Switch camera</button>
   <div id="camMsg" class="muted"></div>
   <form id="manual">
     <label class="muted" for="code">Or type the code under the QR</label>
@@ -85,11 +86,19 @@ async function startScanning() {
       if (!data) return; // ignore empty decodes, keep scanning
       scanner.stop();
       askConfirm(data);
-    }, { returnDetailedScanResult: true, highlightScanRegion: true, maxScansPerSecond: 10 });
+    }, {
+      returnDetailedScanResult: true,
+      highlightScanRegion: true,
+      maxScansPerSecond: 10,
+      // Back camera unless staff picked another one on this phone.
+      preferredCamera: localStorage.getItem('cameraId') || 'environment',
+    });
   }
   try {
     await scanner.start();
     $('camMsg').textContent = 'Point the camera at the QR code on the customer’s pass.';
+    const cams = await QrScanner.listCameras(true);
+    $('switchCam').classList.toggle('hidden', cams.length < 2);
   } catch {
     $('camMsg').textContent = 'Camera unavailable. Allow camera access, or type the code below.';
   }
@@ -116,6 +125,17 @@ function showResult(res, okText) {
   if (res.card && res.card.full) $('doRedeem').classList.remove('hidden');
   showOnly('result');
 }
+
+// Cycle through the phone's cameras; remember the choice on this phone.
+$('switchCam').addEventListener('click', async () => {
+  const cams = await QrScanner.listCameras(true);
+  if (cams.length < 2) return;
+  const i = cams.findIndex((c) => c.id === localStorage.getItem('cameraId'));
+  const next = cams[(i + 1) % cams.length];
+  localStorage.setItem('cameraId', next.id);
+  await scanner.setCamera(next.id);
+  $('camMsg').textContent = `Using: ${next.label || 'next camera'}`;
+});
 
 $('manual').addEventListener('submit', (e) => {
   e.preventDefault();
