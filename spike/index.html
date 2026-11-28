@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phase 0 spike</title>
+<style>
+  body { font: 16px/1.4 system-ui, sans-serif; margin: 0 auto; padding: 1rem; max-width: 32rem; }
+  button, input { font: inherit; padding: .6rem .8rem; margin: .25rem 0; width: 100%; box-sizing: border-box; }
+  button { border: 0; border-radius: .5rem; background: #5b3a29; color: #fff; }
+  button[disabled] { opacity: .5; }
+  video { width: 100%; border-radius: .5rem; background: #000; }
+  #log { white-space: pre-wrap; font: 13px/1.35 ui-monospace, monospace; background: #f3f0ee; padding: .5rem; border-radius: .5rem; }
+  .row { display: flex; gap: .5rem; } .row > * { flex: 1; }
+</style>
+</head>
+<body>
+<h1>Phase 0 spike</h1>
+<p>Throwaway test page. Open as <code>index.html#s=SPIKE_SECRET</code> once; the secret is then kept on this phone and removed from the address bar.</p>
+
+<label>Apps Script web-app URL (ends in /exec)
+  <input id="url" placeholder="https://script.google.com/macros/s/.../exec">
+</label>
+
+<div class="row">
+  <button id="ping">Ping ×5</button>
+  <button id="link">Get save link</button>
+</div>
+<button id="stamp">Stamp now (no scan)</button>
+
+<h2>Camera</h2>
+<button id="scan">Start scanner</button>
+<video id="video" playsinline muted hidden></video>
+<button id="confirm" hidden>Confirm stamp</button>
+
+<h2>Log</h2>
+<div id="log"></div>
+
+<script type="module">
+// Spike loads qr-scanner from a CDN. The real build vendors it (see docs/decisions.md).
+import QrScanner from 'https://cdn.jsdelivr.net/npm/qr-scanner@1.4.2/qr-scanner.min.js';
+
+const $ = (id) => document.getElementById(id);
+const log = (msg) => { $('log').textContent = `${new Date().toISOString().slice(11, 23)}  ${msg}\n` + $('log').textContent; };
+
+// Secret lives in the fragment (never sent to any server), then in localStorage.
+const m = location.hash.match(/s=([^&]+)/);
+if (m) { localStorage.setItem('spikeSecret', decodeURIComponent(m[1])); history.replaceState(null, '', location.pathname); }
+const secret = () => localStorage.getItem('spikeSecret') || '';
+
+$('url').value = localStorage.getItem('spikeUrl') || '';
+$('url').addEventListener('change', () => localStorage.setItem('spikeUrl', $('url').value.trim()));
+const url = () => $('url').value.trim();
+
+async function timed(label, fn) {
+  const t0 = performance.now();
+  try {
+    const out = await fn();
+    log(`${label}: ${Math.round(performance.now() - t0)} ms  ${JSON.stringify(out)}`);
+    return out;
+  } catch (e) {
+    log(`${label}: FAILED after ${Math.round(performance.now() - t0)} ms  ${e}`);
+  }
+}
+
+const get = (q) => fetch(`${url()}?${q}`).then((r) => r.json());
+// text/plain keeps this a "simple" request, so no CORS preflight against Apps Script.
+const post = (body) => fetch(url(), {
+  method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+  body: JSON.stringify({ token: secret(), ...body }),
+}).then((r) => r.json());
+
+$('ping').onclick = async () => {
+  // First call after ~15 min idle approximates a cold start; the rest are warm.
+  for (let i = 1; i <= 5; i++) await timed(`ping #${i}`, () => get('action=ping'));
+};
+
+$('link').onclick = async () => {
+  const out = await timed('link', () => post({ action: 'link' }));
+  if (out?.link) { log('Opening save link…'); location.href = out.link; }
+};
+
+const stamp = () => timed('stamp', () => post({ action: 'stamp' }));
+$('stamp').onclick = stamp;
+
+let scanner;
+$('scan').onclick = async () => {
+  if (scanner) { scanner.stop(); scanner.destroy(); scanner = null; $('video').hidden = true; $('scan').textContent = 'Start scanner'; return; }
+  $('video').hidden = false;
+  const tOpen = performance.now();
+  scanner = new QrScanner($('video'), (res) => {
+    log(`scanned "${res.data}" ${Math.round(performance.now() - tOpen)} ms after camera start`);
+    scanner.stop();
+    $('confirm').hidden = false;
+  }, { returnDetailedScanResult: true, highlightScanRegion: true });
+  try {
+    await scanner.start();
+    $('scan').textContent = 'Stop scanner';
+    log('camera started');
+  } catch (e) { log(`camera FAILED: ${e}`); }
+};
+
+$('confirm').onclick = async () => {
+  $('confirm').hidden = true;
+  await stamp();
+  log('Now start a stopwatch and watch the pass on the phone.');
+};
+
+if (!secret()) log('No secret saved. Open this page once with #s=YOUR_SPIKE_SECRET.');
+</script>
+</body>
+</html>
